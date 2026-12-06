@@ -1931,7 +1931,9 @@
       "rules": "Regole",
       "queue": "In attesa di te",
       "history": "Cronologia"
-    }
+    },
+    "activeHint": "Regola attiva. Fai clic per disattivarla",
+    "inactiveHint": "Regola inattiva. Fai clic per attivarla"
   },
   "categories": {
     "title": "Categorie",
@@ -2416,6 +2418,10 @@
     "sourceRule": "Regola",
     "sourceSync": "Sincronizzazione",
     "sourcePurchase": "Acquisto",
+    "valueHistoryBought": "{{amount}} acquistati",
+    "valueHistorySold": "{{amount}} venduti",
+    "valueHistoryTradesFailed": "Impossibile caricare le operazioni di questo titolo, quindi la cronologia dei valori non può essere mostrata.",
+    "sourceSale": "Vendita",
     "valueAdded": "Valore aggiunto",
     "valueDeleted": "Valore eliminato",
     "valueTooLarge": "{{field}} è troppo grande. Il massimo consentito è {{max}}.",
@@ -2704,7 +2710,20 @@
       "page": "Pagina {{page}} di {{pages}}",
       "previousPage": "Pagina precedente",
       "nextPage": "Pagina successiva"
-    }
+    },
+    "rangeHint30d": "Ultimi 30 giorni",
+    "rangeHintLast3m": "Ultimi 3 mesi",
+    "rangeHintLast6m": "Ultimi 6 mesi",
+    "rangeHintLast12m": "Ultimi 12 mesi",
+    "rangeHintLast24m": "Ultimi 24 mesi",
+    "rangeHintYtd": "Da inizio anno",
+    "rangeHintNext3m": "Prossimi 3 mesi",
+    "rangeHintNext6m": "Prossimi 6 mesi",
+    "rangeHintNext12m": "Prossimi 12 mesi",
+    "intervalHintDaily": "Giornaliero",
+    "intervalHintWeekly": "Settimanale",
+    "intervalHintMonthly": "Mensile",
+    "intervalHintYearly": "Annuale"
   },
   "payees": {
     "noPayeeFound": "Nessun beneficiario trovato.",
@@ -3664,7 +3683,11 @@
         "create_routine": "Nuova routine",
         "update_routine": "Modifica routine",
         "delete_routine": "Rimuovi routine",
-        "run_routine": "Esegui routine ora"
+        "run_routine": "Esegui routine ora",
+        "create_asset": "Aggiungi attività",
+        "update_asset": "Aggiorna attività",
+        "archive_assets": "Archivia attività",
+        "asset_purchase_backfill": "Completa cronologia acquisti attività"
       },
       "summary": {
         "categorize": "{{count}} transazione/i → {{category}}",
@@ -3694,14 +3717,25 @@
         "createRoutine": "Routine \"{{name}}\": {{when}}. {{instructions}}",
         "updateRoutine": "Routine \"{{name}}\": {{changes}}",
         "deleteRoutine": "Rimuovere la routine \"{{name}}\" e i suoi report",
-        "runRoutine": "Esegui \"{{name}}\" ora; il report arriva come notifica"
+        "runRoutine": "Esegui \"{{name}}\" ora; il report arriva come notifica",
+        "createAsset": "{{name}} · {{type}} · {{amount}}",
+        "updateAsset": "{{name}} → {{changes}}",
+        "archiveAssets": "Archivia {{count}} attività: {{names}}",
+        "unarchiveAssets": "Ripristina {{count}} attività: {{names}}",
+        "assetPurchaseBackfill": "{{name}}: {{details}}",
+        "assetBackfillPurchase": "acquisto {{amount}} il {{date}}",
+        "assetBackfillValues": "{{count}} rilevazione/i di valore",
+        "regenerateGrowth": "rigenera cronologia di crescita"
       },
       "routineChange": {
         "pause": "metterla in pausa",
         "resume": "riattivarla",
         "name": "rinominarla \"{{name}}\"",
         "instructions": "nuove istruzioni: {{instructions}}"
-      }
+      },
+      "stale": "obsoleta",
+      "staleTargets": "{{count}} asset di destinazione non esistono più — richiedi una nuova proposta",
+      "staleTargetsPartial": "{{updated}} asset aggiornati, ma {{missing}} asset di destinazione non esistono più — richiedi una nuova proposta"
     },
     "conversation": {
       "rename": "Rinomina",

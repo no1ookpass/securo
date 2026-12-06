@@ -61,7 +61,7 @@ async def _linked_name(session: AsyncSession, model: type, item_id: uuid.UUID | 
 #: Key under `Goal.metadata_json` holding the collection a goal tracks. New
 #: tracking kinds ride in the existing JSON column rather than in new columns:
 #: a goal picking up another way to track is not worth a migration on every
-#: upstream merge (ADR 0076).
+#: upstream merge (ADR 0077).
 COLLECTION_METADATA_KEY = "collection_id"
 
 

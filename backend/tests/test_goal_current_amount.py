@@ -150,7 +150,7 @@ async def test_collection_goal_counts_its_accounts_and_wallets_only(
     Its accounts at today's balance plus its wallets' assets, and nothing else:
     an account outside the collection stays out. That is what makes "net worth
     minus the things I would not sell" expressible without changing the global
-    figure (ADR 0076).
+    figure (ADR 0077).
     """
     today = app_today()
     keep = Account(

@@ -1,4 +1,4 @@
-# 0076. A goal can mean a slice of net worth, and a new tracking kind needs no migration
+# 0077. A goal can mean a slice of net worth, and a new tracking kind needs no migration
 
 - Status: Accepted
 - Date: 2026-12-04

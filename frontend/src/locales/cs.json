@@ -2045,7 +2045,9 @@
       "rules": "Pravidla",
       "queue": "Čeká na vás",
       "history": "Historie"
-    }
+    },
+    "activeHint": "Pravidlo je aktivní. Kliknutím ho vypnete",
+    "inactiveHint": "Pravidlo je neaktivní. Kliknutím ho zapnete"
   },
   "categories": {
     "title": "Kategorie",
@@ -2559,6 +2561,10 @@
     "sourceRule": "Pravidlo",
     "sourceSync": "Synchronizace",
     "sourcePurchase": "Nákup",
+    "valueHistoryBought": "Nakoupeno za {{amount}}",
+    "valueHistorySold": "Prodáno za {{amount}}",
+    "valueHistoryTradesFailed": "Obchody tohoto aktiva se nepodařilo načíst, proto nelze zobrazit historii jeho hodnoty.",
+    "sourceSale": "Prodej",
     "valueAdded": "Hodnota přidána",
     "valueDeleted": "Hodnota smazána",
     "valueTooLarge": "{{field}}: hodnota je příliš vysoká. Maximum je {{max}}.",
@@ -2845,7 +2851,20 @@
       "page": "Strana {{page}} z {{pages}}",
       "previousPage": "Předchozí strana",
       "nextPage": "Další strana"
-    }
+    },
+    "rangeHint30d": "Posledních 30 dní",
+    "rangeHintLast3m": "Poslední 3 měsíce",
+    "rangeHintLast6m": "Posledních 6 měsíců",
+    "rangeHintLast12m": "Posledních 12 měsíců",
+    "rangeHintLast24m": "Posledních 24 měsíců",
+    "rangeHintYtd": "Od začátku roku",
+    "rangeHintNext3m": "Příští 3 měsíce",
+    "rangeHintNext6m": "Příštích 6 měsíců",
+    "rangeHintNext12m": "Příštích 12 měsíců",
+    "intervalHintDaily": "Denně",
+    "intervalHintWeekly": "Týdně",
+    "intervalHintMonthly": "Měsíčně",
+    "intervalHintYearly": "Ročně"
   },
   "payees": {
     "noPayeeFound": "Příjemce nebyl nalezen.",
@@ -3861,7 +3880,11 @@
         "create_routine": "Nová rutina",
         "update_routine": "Změnit rutinu",
         "delete_routine": "Odebrat rutinu",
-        "run_routine": "Spustit rutinu hned"
+        "run_routine": "Spustit rutinu hned",
+        "create_asset": "Přidat aktivum",
+        "update_asset": "Aktualizovat aktivum",
+        "archive_assets": "Archivovat aktiva",
+        "asset_purchase_backfill": "Doplnit historii nákupu aktiva"
       },
       "summary": {
         "categorize": "{{count}} transakcí → {{category}}",
@@ -3895,14 +3918,25 @@
         "createRoutine": "Rutina „{{name}}“: {{when}}. {{instructions}}",
         "updateRoutine": "Rutina „{{name}}“: {{changes}}",
         "deleteRoutine": "Odebrat rutinu „{{name}}“ i s jejími zprávami",
-        "runRoutine": "Spustit „{{name}}“ hned; zpráva přijde jako oznámení"
+        "runRoutine": "Spustit „{{name}}“ hned; zpráva přijde jako oznámení",
+        "createAsset": "{{name}} · {{type}} · {{amount}}",
+        "updateAsset": "{{name}} → {{changes}}",
+        "archiveAssets": "Archivovat {{count}} aktivum/aktiv: {{names}}",
+        "unarchiveAssets": "Obnovit {{count}} aktivum/aktiv: {{names}}",
+        "assetPurchaseBackfill": "{{name}}: {{details}}",
+        "assetBackfillPurchase": "nákup {{amount}} dne {{date}}",
+        "assetBackfillValues": "{{count}} záznam(ů) hodnoty",
+        "regenerateGrowth": "znovu vygenerovat historii růstu"
       },
       "routineChange": {
         "pause": "pozastavit",
         "resume": "znovu zapnout",
         "name": "přejmenovat na „{{name}}“",
         "instructions": "nové pokyny: {{instructions}}"
-      }
+      },
+      "stale": "zastaralé",
+      "staleTargets": "{{count}} cílových aktiv již neexistuje — požádejte o nový návrh",
+      "staleTargetsPartial": "{{updated}} aktiv bylo aktualizováno, ale {{missing}} cílových aktiv již neexistuje — požádejte o nový návrh"
     },
     "conversation": {
       "rename": "Přejmenovat",

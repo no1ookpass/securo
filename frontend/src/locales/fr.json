@@ -1931,7 +1931,9 @@
       "rules": "Règles",
       "queue": "En attente de vous",
       "history": "Historique"
-    }
+    },
+    "activeHint": "Règle active. Cliquez pour la désactiver",
+    "inactiveHint": "Règle inactive. Cliquez pour l'activer"
   },
   "categories": {
     "title": "Catégories",
@@ -2416,6 +2418,10 @@
     "sourceRule": "Règle",
     "sourceSync": "Synchronisation",
     "sourcePurchase": "Achat",
+    "valueHistoryBought": "{{amount}} achetés",
+    "valueHistorySold": "{{amount}} vendus",
+    "valueHistoryTradesFailed": "Impossible de charger les opérations de cet actif : son historique de valeurs ne peut pas être affiché.",
+    "sourceSale": "Vente",
     "valueAdded": "Valeur ajoutée",
     "valueDeleted": "Valeur supprimée",
     "valueTooLarge": "{{field}} est trop élevé. Le maximum autorisé est {{max}}.",
@@ -2704,7 +2710,20 @@
       "page": "Page {{page}} sur {{pages}}",
       "previousPage": "Page précédente",
       "nextPage": "Page suivante"
-    }
+    },
+    "rangeHint30d": "30 derniers jours",
+    "rangeHintLast3m": "3 derniers mois",
+    "rangeHintLast6m": "6 derniers mois",
+    "rangeHintLast12m": "12 derniers mois",
+    "rangeHintLast24m": "24 derniers mois",
+    "rangeHintYtd": "Depuis le début de l'année",
+    "rangeHintNext3m": "3 prochains mois",
+    "rangeHintNext6m": "6 prochains mois",
+    "rangeHintNext12m": "12 prochains mois",
+    "intervalHintDaily": "Quotidien",
+    "intervalHintWeekly": "Hebdomadaire",
+    "intervalHintMonthly": "Mensuel",
+    "intervalHintYearly": "Annuel"
   },
   "payees": {
     "noPayeeFound": "Aucun bénéficiaire trouvé.",
@@ -3690,7 +3709,11 @@
         "create_routine": "Nouvelle routine",
         "update_routine": "Modifier la routine",
         "delete_routine": "Retirer la routine",
-        "run_routine": "Lancer la routine maintenant"
+        "run_routine": "Lancer la routine maintenant",
+        "create_asset": "Ajouter un actif",
+        "update_asset": "Mettre à jour l'actif",
+        "archive_assets": "Archiver les actifs",
+        "asset_purchase_backfill": "Compléter l'historique d'achat de l'actif"
       },
       "summary": {
         "categorize": "{{count}} transaction(s) → {{category}}",
@@ -3720,14 +3743,25 @@
         "createRoutine": "Routine « {{name}} » : {{when}}. {{instructions}}",
         "updateRoutine": "Routine « {{name}} » : {{changes}}",
         "deleteRoutine": "Retirer la routine « {{name}} » et ses rapports",
-        "runRoutine": "Lancer « {{name}} » maintenant ; le rapport arrive en notification"
+        "runRoutine": "Lancer « {{name}} » maintenant ; le rapport arrive en notification",
+        "createAsset": "{{name}} · {{type}} · {{amount}}",
+        "updateAsset": "{{name}} → {{changes}}",
+        "archiveAssets": "Archiver {{count}} actif(s) : {{names}}",
+        "unarchiveAssets": "Restaurer {{count}} actif(s) : {{names}}",
+        "assetPurchaseBackfill": "{{name}}: {{details}}",
+        "assetBackfillPurchase": "achat {{amount}} le {{date}}",
+        "assetBackfillValues": "{{count}} relevé(s) de valeur",
+        "regenerateGrowth": "régénérer l'historique de croissance"
       },
       "routineChange": {
         "pause": "la mettre en pause",
         "resume": "la réactiver",
         "name": "la renommer « {{name}} »",
         "instructions": "nouvelles instructions : {{instructions}}"
-      }
+      },
+      "stale": "obsolète",
+      "staleTargets": "{{count}} actif(s) cible(s) n'existent plus — demandez une nouvelle proposition",
+      "staleTargetsPartial": "{{updated}} actif(s) mis à jour, mais {{missing}} actif(s) cible(s) n'existent plus — demandez une nouvelle proposition"
     },
     "conversation": {
       "rename": "Renommer",

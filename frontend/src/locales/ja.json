@@ -1925,7 +1925,9 @@
       "rules": "ルール",
       "queue": "要対応",
       "history": "履歴"
-    }
+    },
+    "activeHint": "ルールは有効です。クリックで無効にします",
+    "inactiveHint": "ルールは無効です。クリックで有効にします"
   },
   "categories": {
     "title": "カテゴリ",
@@ -2407,6 +2409,10 @@
     "sourceRule": "ルール",
     "sourceSync": "同期",
     "sourcePurchase": "取得",
+    "valueHistoryBought": "{{amount}} 購入",
+    "valueHistorySold": "{{amount}} 売却",
+    "valueHistoryTradesFailed": "この資産の取引を読み込めなかったため、評価額の履歴を表示できません。",
+    "sourceSale": "売却",
     "valueAdded": "価値を追加しました",
     "valueDeleted": "価値を削除しました",
     "valueTooLarge": "{{field}}が大きすぎます。上限は{{max}}です。",
@@ -2695,7 +2701,20 @@
       "page": "{{page}} / {{pages}} ページ",
       "previousPage": "前のページ",
       "nextPage": "次のページ"
-    }
+    },
+    "rangeHint30d": "過去30日間",
+    "rangeHintLast3m": "過去3か月",
+    "rangeHintLast6m": "過去6か月",
+    "rangeHintLast12m": "過去12か月",
+    "rangeHintLast24m": "過去24か月",
+    "rangeHintYtd": "年初から今日まで",
+    "rangeHintNext3m": "今後3か月",
+    "rangeHintNext6m": "今後6か月",
+    "rangeHintNext12m": "今後12か月",
+    "intervalHintDaily": "日別",
+    "intervalHintWeekly": "週別",
+    "intervalHintMonthly": "月別",
+    "intervalHintYearly": "年別"
   },
   "payees": {
     "noPayeeFound": "取引相手が見つかりません。",
@@ -3675,7 +3694,11 @@
         "create_routine": "新しいルーティン",
         "update_routine": "ルーティンを変更",
         "delete_routine": "ルーティンを削除",
-        "run_routine": "ルーティンを今すぐ実行"
+        "run_routine": "ルーティンを今すぐ実行",
+        "create_asset": "資産を追加",
+        "update_asset": "資産を更新",
+        "archive_assets": "資産をアーカイブ",
+        "asset_purchase_backfill": "資産の購入履歴を補完"
       },
       "summary": {
         "categorize": "{{count}}件の取引 → {{category}}",
@@ -3705,14 +3728,25 @@
         "createRoutine": "ルーティン「{{name}}」: {{when}}。{{instructions}}",
         "updateRoutine": "ルーティン「{{name}}」: {{changes}}",
         "deleteRoutine": "ルーティン「{{name}}」と過去のレポートを削除",
-        "runRoutine": "「{{name}}」を今すぐ実行。レポートは通知で届きます"
+        "runRoutine": "「{{name}}」を今すぐ実行。レポートは通知で届きます",
+        "createAsset": "{{name}} · {{type}} · {{amount}}",
+        "updateAsset": "{{name}} → {{changes}}",
+        "archiveAssets": "{{count}}件の資産をアーカイブ: {{names}}",
+        "unarchiveAssets": "{{count}}件の資産を復元: {{names}}",
+        "assetPurchaseBackfill": "{{name}}: {{details}}",
+        "assetBackfillPurchase": "{{date}}に{{amount}}で購入",
+        "assetBackfillValues": "{{count}}件の評価履歴",
+        "regenerateGrowth": "成長履歴を再生成"
       },
       "routineChange": {
         "pause": "一時停止",
         "resume": "再開",
         "name": "名前を「{{name}}」に変更",
         "instructions": "新しい指示: {{instructions}}"
-      }
+      },
+      "stale": "期限切れ",
+      "staleTargets": "{{count}} 件の対象資産はすでに存在しません — 新しい提案を依頼してください",
+      "staleTargetsPartial": "{{updated}} 件の資産を更新しましたが、{{missing}} 件の対象資産はすでに存在しません — 新しい提案を依頼してください"
     },
     "conversation": {
       "rename": "名前を変更",
