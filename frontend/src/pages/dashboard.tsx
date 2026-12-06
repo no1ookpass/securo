@@ -757,17 +757,16 @@ export default function DashboardPage() {
       .filter(s => s.category_id !== null)
       .map(s => {
         const budget = s.category_id ? budgetMap.get(s.category_id) : undefined
-        // The category widget must show the same spend set as its drill-down:
-        // settled transactions plus pending/future rows and recurring
-        // projections. The API keeps `total` as settled-only for callers that
-        // need the actual/forecast split, while `projected_total` is the
-        // user-visible all-in amount.
-        const actual = s.projected_total
+        // `total` is settled-only; `projected_total` is the all-in figure the
+        // drill-down and the expenses card use. Both are kept: the row says
+        // what has been spent, and how the month ends if nothing changes.
+        const projected = Number(s.projected_total)
+        const actual = Number(s.total)
         const prevAmount = budget ? Number(budget.projected_prev_month_amount) : 0
         let momPct: number | null = null
         if (prevAmount > 0) {
-          momPct = ((actual - prevAmount) / prevAmount) * 100
-        } else if (actual > 0) {
+          momPct = ((projected - prevAmount) / prevAmount) * 100
+        } else if (projected > 0) {
           momPct = 100
         }
         return {
@@ -776,12 +775,13 @@ export default function DashboardPage() {
           category_icon: s.category_icon,
           category_color: s.category_color,
           actual,
+          projected,
           budget_amount: budget ? Number(budget.budget_amount) : null,
           percentage_used: budget?.percentage_used ?? null,
           momPct,
         }
       })
-      .sort((a, b) => catSortDesc ? b.actual - a.actual : a.actual - b.actual)
+      .sort((a, b) => catSortDesc ? b.projected - a.projected : a.projected - b.projected)
   }, [spending, budgetComparison, catSortDesc])
 
   const [txPage, setTxPage] = useState(1)
@@ -1266,6 +1266,10 @@ export default function DashboardPage() {
                 {mergedCategories.map((item) => {
                   const hasBudget = item.budget_amount != null && item.budget_amount > 0
                   const pct = item.percentage_used
+                  // `percentage_used` is the server's projection against the
+                  // limit; the fill is what has actually been spent, so the
+                  // bar can show both without a second request.
+                  const actualPct = hasBudget ? (item.actual / item.budget_amount!) * 100 : null
 
                   return (
                     <div
@@ -1289,6 +1293,16 @@ export default function DashboardPage() {
                             <span className="text-sm font-semibold text-foreground truncate">{item.category_name}</span>
                             <div className="flex items-center gap-2 shrink-0">
                               <span className="text-sm font-bold tabular-nums text-foreground">{mask(formatCurrency(item.actual, userCurrency, locale))}</span>
+                              {item.projected - item.actual >= 0.01 && (
+                                <span
+                                  title={t('transactions.projected')}
+                                  className="inline-flex items-center gap-0.5 rounded-full border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-violet-700 shrink-0 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300"
+                                >
+                                  <span aria-hidden>{'\u2248'}</span>
+                                  <span className="sr-only">{t('transactions.projected')} </span>
+                                  {mask(formatCurrency(item.projected, userCurrency, locale))}
+                                </span>
+                              )}
                               {item.momPct !== null && (
                                 <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${item.momPct > 0 ? 'bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400' : item.momPct < 0 ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400' : 'bg-muted text-muted-foreground'
                                   }`}>
@@ -1298,7 +1312,7 @@ export default function DashboardPage() {
                             </div>
                           </div>
                           {hasBudget && (
-                            <BudgetSpendingProgress categoryName={item.category_name} percentage={pct!} budgetAmount={item.budget_amount!} currency={userCurrency} />
+                            <BudgetSpendingProgress categoryName={item.category_name} percentage={actualPct!} projectedPercentage={pct ?? undefined} budgetAmount={item.budget_amount!} currency={userCurrency} />
                           )}
                         </div>
                       </div>

@@ -1199,6 +1199,25 @@ it('identifies each category in its spending progress bar accessible name', asyn
   expect(screen.getByRole('progressbar', { name: `${t('dashboard.spendingByCategory')}: Groceries` })).toHaveAttribute('aria-valuenow', '40')
 })
 
+it('shows what a category has spent and where it is heading, separately', async () => {
+  // A uniform bought early blows the limit; the projection is worse still. The
+  // row has to say both, or the limit looks further gone than it is.
+  api.dashboard.spendingByCategory.mockResolvedValue([
+    { category_id: 'izzy', category_name: 'Izzy', projected_total: 2800, total: 1200 },
+  ])
+  api.budgets.comparison.mockResolvedValue([
+    { category_id: 'izzy', budget_amount: 1000, percentage_used: 280, projected_prev_month_amount: 0 },
+  ])
+  renderWithProviders(<TooltipProvider><DashboardPage /></TooltipProvider>)
+
+  const row = (await screen.findByText('Izzy')).closest('div.rounded-lg') as HTMLElement
+  expect(within(row).getByText('$1,200.00')).toBeInTheDocument()
+  expect(within(row).getByText(/2,800\.00/)).toBeInTheDocument()
+  expect(within(row).getByText(t('transactions.projected'))).toBeInTheDocument()
+  // The bar fills with what was spent, and keeps the projection for the shade.
+  expect(within(row).getByRole('progressbar')).toHaveAttribute('aria-valuetext', '120%')
+})
+
 describe('Dashboard arranged from the library', () => {
   const regions = () => screen.getAllByRole('region').map((region) => region.getAttribute('aria-label'))
 

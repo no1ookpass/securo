@@ -26,4 +26,15 @@ describe('Budget spending progress accessible name', () => {
     const bar = screen.getByRole('progressbar', { name: 'Spending by Category: Rent' })
     expect(bar).toHaveAttribute('aria-valuetext', '•••••')
   })
+
+  it('reports what has been spent, not where the month is heading', () => {
+    // A projection twice the limit must not make the bar claim 200% spent.
+    renderWithProviders(
+      <BudgetSpendingProgress categoryName="Rent" percentage={40} projectedPercentage={200} budgetAmount={900} currency="USD" showBudgetLabel={false} />,
+    )
+
+    const bar = screen.getByRole('progressbar', { name: 'Spending by Category: Rent' })
+    expect(bar).toHaveAttribute('aria-valuenow', '40')
+    expect(bar).toHaveAttribute('aria-valuetext', '40%')
+  })
 })
