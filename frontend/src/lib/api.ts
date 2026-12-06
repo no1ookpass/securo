@@ -7,6 +7,7 @@ import type { NumberFormat, DateFormat } from '@/lib/format'
 import type {
   AppNotificationKind,
   CardRecurringResponse,
+  PluginAnnotation,
   AppNotificationList,
   NotificationPreference,
   User,
@@ -3295,6 +3296,18 @@ export const agents = {
       const { data } = await api.post(`/agents/connections/${id}/test`, undefined, readOnly)
       return data
     },
+  },
+}
+
+export const annotations = {
+  /** Markers a plugin draws on these rows, one per row at most (display only). */
+  forRows: async (transactionIds: string[]): Promise<PluginAnnotation[]> => {
+    if (transactionIds.length === 0) return []
+    const { data } = await api.get('/annotations', {
+      params: { transaction_ids: transactionIds },
+      paramsSerializer: { indexes: null },
+    })
+    return data
   },
 }
 

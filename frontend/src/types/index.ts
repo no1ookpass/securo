@@ -3178,3 +3178,13 @@ export interface AppNotificationList {
   total: number
   unread_count: number
 }
+
+/** A marker a plugin draws on a transaction row. Data only: Securo draws it. */
+export interface PluginAnnotation {
+  transaction_id: string
+  label: string
+  tone: 'neutral' | 'info' | 'attention' | 'positive'
+  tooltip?: string | null
+  category_id?: string | null
+  category_name?: string | null
+}
