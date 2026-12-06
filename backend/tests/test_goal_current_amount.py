@@ -18,6 +18,7 @@ from app.models.account import Account
 from app.models.asset import Asset
 from app.models.asset_group import AssetGroup
 from app.models.asset_value import AssetValue
+from app.models.collection import Collection
 from app.models.transaction import Transaction
 from app.models.user import User
 from app.models.workspace import Workspace
@@ -134,3 +135,95 @@ async def test_asset_goals_leave_out_a_future_valuation(
     summary = await client.get("/api/dashboard/summary", headers=auth_headers)
     assert summary.status_code == 200, summary.text
     assert summary.json()["assets_value"] == {"BRL": 1000.0}
+
+
+@pytest.mark.asyncio
+async def test_collection_goal_counts_its_accounts_and_wallets_only(
+    client: AsyncClient,
+    session: AsyncSession,
+    auth_headers: dict,
+    test_user: User,
+    test_workspace: Workspace,
+):
+    """A collection goal is net worth narrowed to what the collection holds.
+
+    Its accounts at today's balance plus its wallets' assets, and nothing else:
+    an account outside the collection stays out. That is what makes "net worth
+    minus the things I would not sell" expressible without changing the global
+    figure (ADR 0076).
+    """
+    today = app_today()
+    keep = Account(
+        id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id,
+        name="House savings", type="savings", balance=Decimal("0"), currency="BRL",
+    )
+    outside = Account(
+        id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id,
+        name="Daily", type="checking", balance=Decimal("0"), currency="BRL",
+    )
+    session.add_all([keep, outside])
+    # Manual accounts read their balance from transactions, not the column.
+    session.add_all([
+        Transaction(
+            id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id,
+            account_id=keep.id, description="Opening", amount=Decimal("4000.00"),
+            date=today, type="credit", status="posted", source="manual", currency="BRL",
+        ),
+        Transaction(
+            id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id,
+            account_id=outside.id, description="Opening", amount=Decimal("9000.00"),
+            date=today, type="credit", status="posted", source="manual", currency="BRL",
+        ),
+    ])
+
+    group = AssetGroup(
+        id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id, name="Shares",
+    )
+    session.add(group)
+    asset = Asset(
+        id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id,
+        name="ETF", type="investment", currency="BRL", valuation_method="manual",
+        purchase_price=Decimal("800.00"), purchase_date=today - timedelta(days=30),
+        group_id=group.id,
+    )
+    session.add(asset)
+    session.add(AssetValue(
+        id=uuid.uuid4(), asset_id=asset.id, workspace_id=test_workspace.id,
+        amount=Decimal("1000.00"), date=today, source="manual",
+    ))
+    await session.commit()
+
+    # Members are set on the transient object: a persisted collection would load
+    # its members with selectin, which is not available on attribute access here.
+    collection = Collection(
+        id=uuid.uuid4(), user_id=test_user.id, workspace_id=test_workspace.id, name="Sellable",
+    )
+    collection.accounts.append(keep)
+    collection.asset_groups.append(group)
+    session.add(collection)
+    await session.commit()
+
+    goal = await _create_goal(
+        client, auth_headers, target_amount="250000", tracking_type="collection",
+        collection_id=str(collection.id),
+    )
+
+    # 4,000 in the collection's own account plus 1,000 in its wallet; the 9,000
+    # sitting in the account it does not name stays out of the figure.
+    assert Decimal(goal["current_amount"]) == Decimal("5000.00")
+    assert goal["collection_name"] == "Sellable"
+
+    # Switching away from the collection clears the link instead of leaving a
+    # stale id behind in the metadata.
+    switched = await client.patch(
+        f"/api/goals/{goal['id']}", json={"tracking_type": "manual"}, headers=auth_headers
+    )
+    assert switched.status_code == 200, switched.text
+    assert switched.json()["collection_id"] is None
+    assert switched.json()["collection_name"] is None
+
+    # Narrowing a net worth goal to a collection must not disturb net worth.
+    net_worth_goal = await _create_goal(
+        client, auth_headers, target_amount="250000", tracking_type="net_worth",
+    )
+    assert Decimal(net_worth_goal["current_amount"]) == Decimal("14000.00")

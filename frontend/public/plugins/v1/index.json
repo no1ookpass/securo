@@ -1,0 +1,60 @@
+{
+  "plugins": [
+    {
+      "id": "no1ookpass/akahu",
+      "repository": "https://github.com/no1ookpass/securo-akahu",
+      "release": "v1.0.0",
+      "commit": "e1a7f824a933600dab2ede93daddf4f680bbc644",
+      "manifest": "manifests/no1ookpass--akahu.json",
+      "manifest_sha256": "ffb7d06c4f6afcef2b4111ca4c2237e73c635441d9c5fb13fcf5cdf8bdcccd55",
+      "archive": "archives/no1ookpass--akahu-1.0.0.tar",
+      "archive_sha256": "fdab686dbc909df549580c8139c15ecde14a1a5ba52990998ed59d35c98a8e2b",
+      "name": "Akahu (New Zealand)",
+      "description": "Connects your New Zealand banks through Akahu with a free Personal App: paste the User Access Token and App ID Token from my.akahu.nz/developers, and the accounts and transactions sync as a connected bank. Read-only.",
+      "version": "1.0.0",
+      "license": "AGPL-3.0-only",
+      "min_securo_version": "0.24.0",
+      "contributes": {
+        "integrations": 1
+      },
+      "locales": [
+        "en"
+      ],
+      "topics": [],
+      "workspaces": [
+        "personal",
+        "business"
+      ],
+      "readme": "readme/no1ookpass--akahu.md",
+      "readme_sha256": "e1752c5403e3357361d4f295109c9cfc870063d284b730d5cac3b59fda7dfac5"
+    },
+    {
+      "id": "no1ookpass/category-suggests",
+      "repository": "https://github.com/no1ookpass/securo-category-suggests",
+      "release": "v0.2.0",
+      "commit": "8294c3e88dc70d6f85ce6db42ff44c94adf475de",
+      "manifest": "manifests/no1ookpass--category-suggests.json",
+      "manifest_sha256": "b302918b00637f5c155ee8d272e36ba09567a7d633280b36b3b1695ba7b1b2ce",
+      "archive": "archives/no1ookpass--category-suggests-0.2.0.tar",
+      "archive_sha256": "5432d0f6fe0eaf609e807d87004c7cbcc04cdf439c222a3df206b3dc400ea24f",
+      "name": "Category suggestions",
+      "description": "Suggests a category for each uncategorised transaction by voting over the decisions this workspace has already made. Nothing is applied: the row shows a marker, and filing it is the ordinary transaction update the person confirms.",
+      "version": "0.2.0",
+      "license": "AGPL-3.0-only",
+      "min_securo_version": "0.24.0",
+      "contributes": {
+        "annotations": 1
+      },
+      "locales": [
+        "en"
+      ],
+      "topics": [],
+      "workspaces": [
+        "personal",
+        "business"
+      ],
+      "readme": "readme/no1ookpass--category-suggests.md",
+      "readme_sha256": "9a41a1f2a963441d3bdfd17dc3d3d9cf7753831bb38a2ca8a88501f1f61be1cb"
+    }
+  ]
+}

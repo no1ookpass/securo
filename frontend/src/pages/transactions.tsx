@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { PaybackBadge } from '@/components/payback-badge'
 import { useDisplayLocale, useDateLocale } from '@/hooks/use-display-locale'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { transactions, categories as categoriesApi, categoryGroups as categoryGroupsApi, accounts as accountsApi, recurring, payees as payeesApi, admin, groups as groupsApi, rules as rulesApi, reconciliation as reconciliationApi } from '@/lib/api'
+import { transactions, categories as categoriesApi, categoryGroups as categoryGroupsApi, accounts as accountsApi, recurring, payees as payeesApi, admin, groups as groupsApi, rules as rulesApi, reconciliation as reconciliationApi, annotations as annotationsApi } from '@/lib/api'
 import { invalidateFinancialQueries } from '@/lib/invalidate-queries'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -48,8 +48,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { Skeleton } from '@/components/ui/skeleton'
-import { AlertTriangle, ArrowLeftRight, ArrowUp, ArrowDown, Check, CheckCheck, CircleDashed, Clock, HelpCircle, Info, Paperclip, Repeat, TagIcon, Trash2, Users, X, EyeClosed, ChartNoAxesColumn, Flag, SlidersHorizontal, Receipt, Undo2 } from 'lucide-react'
-import type { Transaction, Rule, InstallmentSeriesInput, TransactionApplyScope, TransactionEditPayload, ReconciliationSuggestion, ReimbursementFilter } from '@/types'
+import { AlertTriangle, ArrowLeftRight, ArrowUp, ArrowDown, Check, CheckCheck, CircleDashed, Clock, HelpCircle, Info, Paperclip, Repeat, TagIcon, Trash2, Users, X, EyeClosed, ChartNoAxesColumn, Flag, SlidersHorizontal, Receipt, Undo2, Sparkles } from 'lucide-react'
+import type { Transaction, Rule, InstallmentSeriesInput, TransactionApplyScope, TransactionEditPayload, ReconciliationSuggestion, ReimbursementFilter, PluginAnnotation } from '@/types'
 import { RuleDialog, type RuleDialogInitialData } from '@/components/rule-dialog'
 import { TransactionFlagMarker } from '@/components/transaction-flag-marker'
 import { flagFilterToParam, parseFlagFilter, type FlagFilter } from '@/lib/transaction-flag'
@@ -678,6 +678,34 @@ export default function TransactionsPage() {
     [openQuestions],
   )
 
+  // A plugin's own markers for the rows on this page: one call for the page,
+  // not one per row. Empty unless a plugin contributing an `annotate` method is
+  // installed, so a workspace without one pays a single request that answers
+  // nothing.
+  const visibleTransactionIds = useMemo(
+    () => (data?.items ?? []).map((tx) => tx.id),
+    [data?.items],
+  )
+  const visibleTransactionKey = visibleTransactionIds.join(',')
+  const { data: annotationMarks } = useQuery<PluginAnnotation[]>({
+    queryKey: ['annotations', visibleTransactionKey],
+    queryFn: () => annotationsApi.forRows(visibleTransactionIds),
+    enabled: visibleTransactionIds.length > 0,
+  })
+  const annotationsByTransaction = useMemo(
+    () => new Map((annotationMarks ?? []).map((mark) => [mark.transaction_id, mark])),
+    [annotationMarks],
+  )
+  // Markers this person has just accepted. The server stops answering for a
+  // filed row, but the list refetches a moment later; without this the chip
+  // lingers as though the click did nothing.
+  const [acceptedAnnotations, setAcceptedAnnotations] = useState<Set<string>>(new Set())
+  // A new page of rows is a new question: forget what was accepted before, so a
+  // row somebody un-categorises later can be suggested again.
+  useEffect(() => {
+    setAcceptedAnnotations(new Set())
+  }, [visibleTransactionKey])
+
   const { data: accountingModeData } = useQuery({
     queryKey: ['admin', 'accounting-mode'],
     queryFn: () => admin.accountingMode(),
@@ -706,6 +734,31 @@ export default function TransactionsPage() {
       toast.success(t('transactions.updated'))
     },
     onError: (error) => {
+      toast.error(extractApiError(error))
+    },
+  })
+
+  // Accepting a plugin's marker is the ordinary category update: the marker
+  // proposes, the person decides, and Securo writes. Nothing here trusts the
+  // plugin beyond the category id, which the server checked belongs here.
+  const acceptAnnotation = useMutation({
+    mutationFn: ({ id, categoryId }: { id: string; categoryId: string }) =>
+      transactions.update(id, { category_id: categoryId }),
+    onMutate: ({ id }) => {
+      setAcceptedAnnotations((prev) => new Set(prev).add(id))
+    },
+    onSuccess: () => {
+      invalidateAfterTxMutation()
+      queryClient.invalidateQueries({ queryKey: ['annotations'] })
+    },
+    onError: (error, { id }) => {
+      // Nothing was written, so put the marker back rather than leave a row
+      // that silently lost its suggestion.
+      setAcceptedAnnotations((prev) => {
+        const next = new Set(prev)
+        next.delete(id)
+        return next
+      })
       toast.error(extractApiError(error))
     },
   })
@@ -1225,7 +1278,7 @@ export default function TransactionsPage() {
           type: filterType || undefined,
           status: filterStatus || undefined,
           uncategorized: filterUncategorized ? true : undefined,
-          from: filterFrom || undefined,
+            from: filterFrom || undefined,
           to: filterTo || undefined,
           q: searchQuery || undefined,
           tags: tagFilters.length > 0 ? tagFilters : undefined,
@@ -1350,6 +1403,32 @@ export default function TransactionsPage() {
     )
   }
 
+  /**
+   * The merchant's own logo when the provider sent one worth drawing, and the
+   * category icon otherwise.
+   *
+   * The failure state matters: a logo URL that 404s has to fall back in place,
+   * because a hole where the row's icon was is worse than the icon it replaced.
+   * Most rows have no logo at all - Akahu attaches one to roughly two in three,
+   * and none to the rest - so the category icon stays the default.
+   */
+  function MerchantAvatar({ tx }: { tx: Transaction }) {
+    const [logoFailed, setLogoFailed] = useState(false)
+    if (!tx.merchant_logo || logoFailed) {
+      return <TransactionCategoryIcon tx={tx} size="lg" />
+    }
+    return (
+      <img
+        src={tx.merchant_logo}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => setLogoFailed(true)}
+        className="h-10 w-10 shrink-0 rounded-xl bg-white object-contain ring-1 ring-border"
+      />
+    )
+  }
+
   const renderDescriptionCell = (tx: Transaction) => {
     const showInlineDate = !grid.isVisible('date')
     const showInlineNotes = !grid.isVisible('notes')
@@ -1370,7 +1449,7 @@ export default function TransactionsPage() {
       : ''
     return (
       <div className="flex items-center gap-2 md:gap-3">
-        <TransactionCategoryIcon tx={tx} size="lg" />
+        <MerchantAvatar tx={tx} />
         <div className="min-w-0 flex-1">
           {/* The column has a fixed width, so a row carrying several badges
               (transfer with its counterpart account, report exclusion, an
@@ -1415,6 +1494,44 @@ export default function TransactionsPage() {
                 <span className="truncate">{t('transactions.suggestionBadge')}</span>
               </Link>
             )}
+            {/* A plugin's own marker for this row. Data only: the plugin sends
+                a label, a tone and the category it is suggesting, and Securo
+                draws it here. Clicking accepts the suggestion through the
+                ordinary update; a marker with no category is display only. */}
+            {(() => {
+              const mark = annotationsByTransaction.get(tx.id)
+              // The server already refuses to answer for a filed row; this is
+              // the gap between the click and the list coming back.
+              if (!mark || tx.category_id || acceptedAnnotations.has(tx.id)) {
+                return null
+              }
+              const tone =
+                mark.tone === 'positive'
+                  ? 'text-emerald-700 bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900'
+                  : mark.tone === 'info'
+                    ? 'text-violet-700 bg-violet-50 border-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:border-violet-900'
+                    : mark.tone === 'neutral'
+                      ? 'text-muted-foreground bg-muted border-border'
+                      : 'text-sky-700 bg-sky-50 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-900'
+              return (
+                <button
+                  type="button"
+                  title={mark.tooltip ?? undefined}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (mark.category_id) {
+                      acceptAnnotation.mutate({ id: tx.id, categoryId: mark.category_id })
+                    }
+                  }}
+                  className={`inline-flex max-w-full items-center gap-1 text-[10px] font-semibold uppercase tracking-wide border px-1.5 py-0.5 rounded-full transition-colors ${tone} ${
+                    mark.category_id ? 'hover:brightness-95 cursor-pointer' : 'cursor-default'
+                  }`}
+                >
+                  <Sparkles className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{mark.label}</span>
+                </button>
+              )
+            })()}
             {(tx.invoice_links ?? []).map((link) => (
               <Link
                 key={link.invoice_id}

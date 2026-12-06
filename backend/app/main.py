@@ -10,6 +10,7 @@ from fastapi.routing import APIRoute
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app.api.accounts import router as accounts_router
+from app.api.annotations import router as annotations_router
 from app.api.budgets import router as budgets_router
 from app.api.backups import router as backups_router
 from app.api.goals import router as goals_router
@@ -369,6 +370,7 @@ app.include_router(category_groups_router)
 app.include_router(rules_router)
 app.include_router(reconciliation_router)
 app.include_router(transactions_router)
+app.include_router(annotations_router)
 app.include_router(reimbursements_router)
 app.include_router(mortgage_payments_router)
 app.include_router(import_router)

@@ -4,7 +4,7 @@ import { getAccountName, sortAccountsByDisplayName } from '@/lib/account-utils'
 import { useTranslation } from 'react-i18next'
 import { useDisplayLocale } from '@/hooks/use-display-locale'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { goals as goalsApi, accounts as accountsApi, assets as assetsApi, assetGroups as assetGroupsApi, currencies as currenciesApi } from '@/lib/api'
+import { goals as goalsApi, accounts as accountsApi, assets as assetsApi, assetGroups as assetGroupsApi, collections as collectionsApi, currencies as currenciesApi } from '@/lib/api'
 import { toast } from 'sonner'
 import { extractApiError } from '@/lib/api-errors'
 import { Button } from '@/components/ui/button'
@@ -23,7 +23,7 @@ import {
   PopoverTrigger,
   PopoverContent,
 } from '@/components/ui/popover'
-import type { Account, Asset, AssetGroup, Goal } from '@/types'
+import type { Account, Asset, AssetGroup, Collection, Goal } from '@/types'
 import {
   Pencil, Trash2, Plus, Pause, Play, CheckCircle2, Archive, ArchiveRestore,
   ChevronDown,
@@ -170,6 +170,11 @@ export default function GoalsPage() {
   const { data: walletsList } = useQuery({
     queryKey: ['asset-groups'],
     queryFn: () => assetGroupsApi.list(),
+  })
+
+  const { data: collectionsList } = useQuery({
+    queryKey: ['collections'],
+    queryFn: () => collectionsApi.list(),
   })
 
   const { data: supportedCurrencies } = useQuery({
@@ -349,6 +354,9 @@ export default function GoalsPage() {
                         {goal.asset_group_name && (
                           <span>{goal.asset_group_name}</span>
                         )}
+                        {goal.collection_name && (
+                          <span>{goal.collection_name}</span>
+                        )}
                       </div>
                     </div>
 
@@ -465,6 +473,9 @@ export default function GoalsPage() {
               if (tt === 'asset_group') {
                 payload.asset_group_id = (formData.get('asset_group_id') as string) || null
               }
+              if (tt === 'collection') {
+                payload.collection_id = (formData.get('collection_id') as string) || null
+              }
 
               if (editing) {
                 updateMutation.mutate({ id: editing.id, ...payload } as Partial<Goal> & { id: string })
@@ -533,6 +544,7 @@ export default function GoalsPage() {
                 <option value="account">{t('goals.trackingAccount')}</option>
                 <option value="asset">{t('goals.trackingAsset')}</option>
                 <option value="asset_group">{t('goals.trackingWallet')}</option>
+                <option value="collection">{t('goals.trackingCollection')}</option>
                 <option value="net_worth">{t('goals.trackingNetWorth')}</option>
               </select>
             </div>
@@ -581,6 +593,18 @@ export default function GoalsPage() {
                 items={walletsList}
                 renderOption={(wallet) => wallet.name}
                 hint={t('goals.walletHint')}
+              />
+            )}
+
+            {trackingType === 'collection' && (
+              <LinkedResourceSelect<Collection>
+                name="collection_id"
+                label={t('goals.collection')}
+                placeholder={t('goals.selectCollection')}
+                defaultValue={editing?.collection_id}
+                items={collectionsList}
+                renderOption={(collection) => collection.name}
+                hint={t('goals.collectionHint')}
               />
             )}
 

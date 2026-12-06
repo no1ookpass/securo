@@ -122,6 +122,17 @@ logger = logging.getLogger(__name__)
 
 LOCAL_IMPORT_SOURCES = {"import", "csv", "ofx", "qif", "camt"}
 
+#: "Everything the provider has", as a date.
+#:
+#: `since=None` does *not* mean this. Each provider falls back to its own
+#: default window - for one of them that was a year - so the
+#: old `since=None` for a newly added account quietly imported twelve months
+#: and called it history. On 2026-10-27 that left 404 provider transactions
+#: unimported across one Kiwibank connection, every one of them older than the
+#: window. Passing a date far enough back is unambiguous and needs no provider
+#: to change its fallback.
+FULL_HISTORY_SINCE = date(2000, 1, 1)
+
 settings = get_settings()
 
 _PROVIDER_SELL_DATE_METADATA_KEY = "_securo_provider_sell_date"
@@ -181,6 +192,55 @@ def _clean_logo_url(value: object) -> Optional[str]:
 def _clean_institution_name(value: object) -> Optional[str]:
     """Same guard as _clean_logo_url, for the 255-char institution columns."""
     return value[:255] if isinstance(value, str) and value.strip() else None
+
+
+def _default_account_label(
+    institution_name: Optional[str], account_name: Optional[str]
+) -> Optional[str]:
+    """The label the UI shows for a synced account: "Kiwibank - Streamline".
+
+    The institution alone cannot tell one account from another: a link reaches
+    several banks and one bank holds several accounts, so a row labelled just
+    "Kiwibank" says nothing about which account it is - and four of them read
+    identically in every account picker in the app.
+
+    Only ever used for labels the sync owns. A display_name somebody typed is
+    never replaced by this.
+    """
+    institution = (institution_name or "").strip()
+    account = (account_name or "").strip()
+    if not institution:
+        return None
+    if not account:
+        return institution
+    # A bank that returns its own name as the account's, or a provider whose
+    # account name is already inside the institution name ("XP" under "XP
+    # Investimentos CCTVM S/A"), gains nothing from being repeated.
+    if account.casefold() in institution.casefold():
+        return institution
+    return f"{institution} - {account}"
+
+
+def _is_auto_account_label(
+    display_name: Optional[str], institution_name: Optional[str], account_name: Optional[str]
+) -> bool:
+    """Whether a label is one the sync wrote, rather than one a person typed.
+
+    Three shapes count as ours: empty, the bare institution (what the sync wrote
+    before this change), and anything ending in " - <account name>" - our own
+    format, including the one written under an institution name that has since
+    been renamed. Everything else was typed by somebody and is never replaced.
+    """
+    current = (display_name or "").strip()
+    if not current:
+        return True
+    institution = (institution_name or "").strip()
+    if institution and current.casefold() == institution.casefold():
+        return True
+    account = (account_name or "").strip()
+    if not account:
+        return False
+    return current.casefold().endswith(f" - {account}".casefold())
 
 
 def _wallet_external_id(connection_external_id: str, account_key: Optional[str]) -> str:
@@ -2553,7 +2613,9 @@ async def handle_oauth_callback(
             connection_id=connection.id,
             external_id=acc_data.external_id,
             name=acc_data.name,
-            display_name=institution.name if institution else None,
+            display_name=_default_account_label(
+                institution.name if institution else None, acc_data.name
+            ),
             masked_number=acc_data.masked_number,
             type=acc_data.type,
             # The full reported balance until the holdings it would deduct
@@ -2717,9 +2779,11 @@ async def _run_first_import(
             session, user_id, account, provider, credentials
         )
 
-        # Fetch initial transactions (since=None fetches all available history)
+        # Fetch initial transactions. Not `since=None`: that is the provider's
+        # default window (a year for some providers), not all the history it
+        # holds.
         transactions_data = await provider.get_transactions(
-            credentials, acc_data.external_id, None
+            credentials, acc_data.external_id, FULL_HISTORY_SINCE
         )
         incoming_external_ids = {txn.external_id for txn in transactions_data}
         seen_external_ids: set[str] = set()
@@ -5760,6 +5824,7 @@ async def sync_connection(
     workspace_id: uuid.UUID,
     requesting_user_id: uuid.UUID,
     trigger_provider_refresh: bool = False,
+    full_history: bool = False,
     retry_trade_import: bool = False,
     provider: BankProvider | None = None,
 ) -> tuple[BankConnection, int, SyncOutcome]:
@@ -5774,7 +5839,7 @@ async def sync_connection(
     with rates_in_callers_transaction():
         return await _sync_connection(
             session, connection_id, workspace_id, requesting_user_id,
-            trigger_provider_refresh, retry_trade_import, provider,
+            trigger_provider_refresh, full_history, retry_trade_import, provider,
         )
 
 
@@ -5784,9 +5849,18 @@ async def _sync_connection(
     workspace_id: uuid.UUID,
     requesting_user_id: uuid.UUID,
     trigger_provider_refresh: bool,
+    full_history: bool,
     retry_trade_import: bool,
     provider: BankProvider | None,
 ) -> tuple[BankConnection, int, SyncOutcome]:
+    """Sync one connection.
+
+    ``full_history`` re-reads every account from :data:`FULL_HISTORY_SINCE`
+    instead of the incremental window. It exists for accounts that were first
+    imported under a narrower window and can never catch up on their own: an
+    ordinary sync only looks back far enough to pick up what changed since the
+    last one, so history the window already passed is invisible to it forever.
+    """
     connection = await get_connection(
         session, connection_id, workspace_id, for_update=True
     )
@@ -6070,10 +6144,17 @@ async def _sync_connection(
                 # Backfills existing accounts on next sync (issue #345).
                 if institution is not None:
                     account.institution_id = institution.id
-                    # Only when the user hasn't named the account themselves —
-                    # never overwrite a manual display_name.
-                    if account.display_name is None:
-                        account.display_name = institution.name
+                    # The sync owns this label only while it is still the one
+                    # the sync wrote: empty, the older bare-institution form
+                    # (four Kiwibank accounts all read "Kiwibank" that way), or
+                    # an earlier "Institution - Account" from before a rename.
+                    # Anything else was typed by a person and is left alone.
+                    if _is_auto_account_label(
+                        account.display_name, institution.name, acc_data.name
+                    ):
+                        account.display_name = _default_account_label(
+                            institution.name, acc_data.name
+                        )
                 if acc_data.type == "credit_card":
                     # Preserve existing CC metadata when the provider doesn't
                     # expose it. Pluggy's creditData fields (limit, close/due
@@ -6107,7 +6188,9 @@ async def _sync_connection(
                     external_id=acc_data.external_id,
                     stable_external_id=acc_data.stable_external_id,
                     name=acc_data.name,
-                    display_name=institution.name if institution else None,
+                    display_name=_default_account_label(
+                        institution.name if institution else None, acc_data.name
+                    ),
                     masked_number=acc_data.masked_number,
                     type=acc_data.type,
                     balance=_provider_to_internal_balance(
@@ -6143,15 +6226,41 @@ async def _sync_connection(
             )
 
             # Fetch and sync transactions. The 14-day rewind is on Pluggy's
-            # `createdAt` (when their row was inserted), so it picks up rows
-            # Pluggy ingested late but backdated. A row keeps its `createdAt`
-            # when it posts, so pending rows older than the window are
-            # re-read by date after this loop. Dedup on external_id below
-            # handles overlap cheaply.
+            # `createdAt` (when their row was inserted), so it covers two
+            # cases: (1) PENDING transactions that POSTED since last sync,
+            # (2) any rows Pluggy ingested late but backdated. Dedup on
+            # external_id below handles overlap cheaply.
+            #
+            # It is only meaningful for an account this connection has already
+            # synced. An account the user added at the bank afterwards has no
+            # rows yet, and `last_sync_at` describes the connection, not that
+            # account. Asking for the last 14 days of it discards its history
+            # outright: one provider maps `since` onto the transaction-date
+            # `start` parameter, unlike Pluggy's ingestion-time filter, so a
+            # newly added account would only ever show transactions newer than
+            # the previous sync. Ask for everything it has instead; an account
+            # that is genuinely empty costs one request per sync and starts
+            # backfilling the moment it has any history.
+            # An opening balance is a row this app created, not something the
+            # bank ever sent, so it says nothing about whether this account has
+            # been synced. Counting it meant an account holding only its
+            # opening balance was treated as known and thereafter asked for the
+            # last 14 days - which is how a card with no transactions yet would
+            # stay empty even after its bank started returning some.
+            has_history = (
+                await session.scalar(
+                    select(Transaction.id)
+                    .where(
+                        Transaction.account_id == account.id,
+                        Transaction.source != "opening_balance",
+                    )
+                    .limit(1)
+                )
+            ) is not None
             since = (
                 connection.last_sync_at.date() - timedelta(days=14)
-                if connection.last_sync_at
-                else None
+                if connection.last_sync_at and has_history and not full_history
+                else FULL_HISTORY_SINCE
             )
             try:
                 transactions_data = await provider.get_transactions(
@@ -6601,13 +6710,16 @@ async def _sync_connection(
                 )
 
             # Re-read by date the pending rows the listing above no longer returns.
-            # The first sync lists everything, so it never needs this.
+            # The first sync lists everything, so it never needs this. Upstream
+            # signals that with `since is None`; this branch asks for
+            # FULL_HISTORY_SINCE instead, so compare against that - otherwise a
+            # first import would re-read pending rows it has just fetched.
             seen_ids = live_txn_external_ids[account.id]
             unseen_pending = (
                 await _unseen_pending_dates(
                     session, account.id, seen_ids, include_old=pending_catch_up
                 )
-                if since is not None and rereads_by_date
+                if since != FULL_HISTORY_SINCE and rereads_by_date
                 else {}
             )
             reread: list[TransactionData] = []
@@ -7073,8 +7185,13 @@ async def unlink_connection(
     ).all()
     for account in accounts:
         # The sync names an account after its institution; once manual, the
-        # institution is gone and the account's own name tells it apart.
-        if account.institution is not None and account.display_name == account.institution.name:
+        # institution is gone and the account's own name tells it apart. This
+        # branch writes "Institution - Account" rather than the bare
+        # institution, so recognise both forms - anything a person typed is
+        # still left alone.
+        if account.institution is not None and _is_auto_account_label(
+            account.display_name, account.institution.name, account.name
+        ):
             account.display_name = None
     # What each account shows while synced: liabilities store debt as positive.
     shown = {
@@ -7217,3 +7334,43 @@ async def delete_connection(
     else:
         await session.flush()
     return True
+
+
+async def relabel_auto_account_names(
+    session: AsyncSession, workspace_id: uuid.UUID
+) -> int:
+    """Upgrade the account labels the sync wrote to "Institution - Account".
+
+    The sync used to label an account with just its institution, so four
+    Kiwibank accounts all read "Kiwibank" in every picker. New rows get the full
+    label; this brings the existing ones level without a re-sync, because
+    nothing about the accounts or their transactions changes - only the string
+    the UI shows.
+
+    A display_name somebody typed is never touched. The only labels rewritten
+    are the ones the sync itself owns: still empty, or still exactly the bare
+    institution name. That is the same rule the next sync applies, so running
+    this and syncing afterwards cannot disagree.
+    """
+    rows = (
+        await session.execute(
+            select(Account, Institution)
+            .join(Institution, Institution.id == Account.institution_id)
+            .where(
+                Account.workspace_id == workspace_id,
+                Account.institution_id.is_not(None),
+            )
+        )
+    ).all()
+
+    updated = 0
+    for account, institution in rows:
+        if not _is_auto_account_label(account.display_name, institution.name, account.name):
+            continue  # typed by a person
+        label = _default_account_label(institution.name, account.name)
+        if label and label != account.display_name:
+            account.display_name = label
+            updated += 1
+    if updated:
+        await session.flush()
+    return updated

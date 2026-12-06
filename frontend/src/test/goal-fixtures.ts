@@ -23,6 +23,7 @@ export function goal(overrides: Partial<Goal>, today: string): Goal {
     account_id: null,
     asset_id: null,
     asset_group_id: null,
+    collection_id: null,
     status: 'active',
     icon: 'piggy-bank',
     color: '#6366F1',
@@ -36,6 +37,7 @@ export function goal(overrides: Partial<Goal>, today: string): Goal {
     account_name: null,
     asset_name: null,
     asset_group_name: null,
+    collection_name: null,
     ...overrides,
   }
 }

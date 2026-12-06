@@ -11,6 +11,7 @@ from app.core.config import get_settings
 from app.models.account import Account
 from app.models.asset import Asset
 from app.models.asset_group import AssetGroup
+from app.models.collection import Collection
 from app.models.goal import Goal
 from app.models.user import User
 from app.schemas.goal import GoalCreate, GoalRead, GoalSummary, GoalUpdate
@@ -55,6 +56,35 @@ async def _linked_name(session: AsyncSession, model: type, item_id: uuid.UUID | 
     # tolerant rather than raising: a goal whose link we can't name should
     # render without one, not 500 the whole goals list.
     return getattr(item, "name", None)
+
+
+#: Key under `Goal.metadata_json` holding the collection a goal tracks. New
+#: tracking kinds ride in the existing JSON column rather than in new columns:
+#: a goal picking up another way to track is not worth a migration on every
+#: upstream merge (ADR 0076).
+COLLECTION_METADATA_KEY = "collection_id"
+
+
+def goal_collection_id(goal: Goal) -> Optional[uuid.UUID]:
+    """The collection this goal tracks, if it tracks one."""
+    raw = (goal.metadata_json or {}).get(COLLECTION_METADATA_KEY)
+    if not raw:
+        return None
+    try:
+        return uuid.UUID(str(raw))
+    except (TypeError, ValueError):
+        # A hand-edited or older value must not break the goals list.
+        return None
+
+
+def _write_collection_link(goal: Goal, collection_id: Optional[uuid.UUID]) -> None:
+    """Point the goal at a collection, preserving any other metadata."""
+    meta = dict(goal.metadata_json or {})
+    if collection_id:
+        meta[COLLECTION_METADATA_KEY] = str(collection_id)
+    else:
+        meta.pop(COLLECTION_METADATA_KEY, None)
+    goal.metadata_json = meta or None
 
 
 async def _resolve_current_amount(
@@ -102,6 +132,40 @@ async def _resolve_current_amount(
             )
             return await _sum_native_totals_in_currency(session, assets_by_currency, goal_currency)
         return goal.current_amount
+    elif goal.tracking_type == "collection":
+        linked_collection = goal_collection_id(goal)
+        collection = await session.get(Collection, linked_collection) if linked_collection else None
+        if collection:
+            # The collection's slice of net worth: its accounts at today's
+            # balance (the figures the Accounts screen shows) plus the assets
+            # in its wallets. That lets a goal mean "the part of my net worth I
+            # would actually sell" without changing the global figure.
+            total = Decimal("0")
+            wanted = {acc.id for acc in collection.accounts}
+            today = app_today()
+            seen_shared: set[str] = set()
+            for acc in await _get_open_accounts(session, workspace_id):
+                if acc.id not in wanted:
+                    continue
+                # Cards on one consolidated credit line each carry the whole
+                # line's debt; count it once, as net worth does.
+                if acc.shared_balance_group and acc.type == "credit_card":
+                    if acc.shared_balance_group in seen_shared:
+                        continue
+                    seen_shared.add(acc.shared_balance_group)
+                bal = Decimal(str(await _account_balance_at(session, acc, today)))
+                total += await _convert_amount(session, bal, acc.currency, goal_currency)
+
+            # An empty wallet list means "this collection has no wallets", and
+            # get_asset_values_at reads that as no assets rather than all of them.
+            assets_by_currency, _ = await get_asset_values_at(
+                session, workspace_id, as_of_date=today, by_workspace=True,
+                group_ids=[g.id for g in collection.asset_groups],
+            )
+            return total + await _sum_native_totals_in_currency(
+                session, assets_by_currency, goal_currency
+            )
+        return goal.current_amount
     elif goal.tracking_type == "net_worth":
         # Reuse dashboard's account query and balance logic so manual accounts
         # (whose balance is computed from transactions) are handled correctly.
@@ -139,6 +203,7 @@ async def _ensure_goal_link_scope(
         (data.account_id, Account, "Linked account not found"),
         (data.asset_id, Asset, "Linked asset not found"),
         (data.asset_group_id, AssetGroup, "Linked wallet not found"),
+        (data.collection_id, Collection, "Linked collection not found"),
     ]
     for item_id, model, error in checks:
         if not item_id:
@@ -156,6 +221,8 @@ def _clear_inactive_tracking_links(goal: Goal) -> None:
         goal.asset_id = None
     if goal.tracking_type != "asset_group":
         goal.asset_group_id = None
+    if goal.tracking_type != "collection":
+        _write_collection_link(goal, None)
 
 
 def _compute_percentage(current: Decimal, target: Decimal) -> float:
@@ -240,6 +307,8 @@ async def _enrich_goal(
     account_name = await _linked_name(session, Account, goal.account_id)
     asset_name = await _linked_name(session, Asset, goal.asset_id)
     asset_group_name = await _linked_name(session, AssetGroup, goal.asset_group_id)
+    linked_collection = goal_collection_id(goal)
+    collection_name = await _linked_name(session, Collection, linked_collection)
 
     # Convert to primary currency if needed
     primary_currency = await _get_primary_currency(session, user_id)
@@ -263,6 +332,7 @@ async def _enrich_goal(
         account_id=goal.account_id,
         asset_id=goal.asset_id,
         asset_group_id=goal.asset_group_id,
+        collection_id=linked_collection,
         status=goal.status,
         icon=goal.icon,
         color=goal.color,
@@ -276,6 +346,7 @@ async def _enrich_goal(
         account_name=account_name,
         asset_name=asset_name,
         asset_group_name=asset_group_name,
+        collection_name=collection_name,
     )
 
 
@@ -331,6 +402,7 @@ async def create_goal(
         color=data.color,
         metadata_json=data.metadata_json,
     )
+    _write_collection_link(goal, data.collection_id)
     _clear_inactive_tracking_links(goal)
     # Capture the starting balance so on-track logic measures progress from baseline
     initial = await _resolve_current_amount(session, goal, user_id)
@@ -355,7 +427,12 @@ async def update_goal(
     if not goal:
         return None
     await _ensure_goal_link_scope(session, workspace_id, data)
-    for field, value in data.model_dump(exclude_unset=True).items():
+    fields = data.model_dump(exclude_unset=True)
+    # The collection link is metadata, not a column, so it is written instead of
+    # set. Popping it keeps setattr from inventing an attribute.
+    if "collection_id" in fields:
+        _write_collection_link(goal, fields.pop("collection_id"))
+    for field, value in fields.items():
         setattr(goal, field, value)
     _clear_inactive_tracking_links(goal)
     await session.commit()

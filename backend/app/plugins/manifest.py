@@ -35,7 +35,7 @@ NAME_MAX = 100
 #: Contributions applied as data: nothing of the plugin runs.
 DATA_KINDS = frozenset({"category_groups", "categories", "rules"})
 #: Contributions that run the plugin's code, in the plugin runner.
-CODE_KINDS = frozenset({"integrations"})
+CODE_KINDS = frozenset({"integrations", "annotations"})
 #: Contributions to the interface, drawn by Securo's own components (a code report computes its view in the runner).
 UI_KINDS = frozenset({"themes", "reports", "widgets"})
 #: Contributions the agents use: described, never run (ADR 0069).
@@ -598,6 +598,33 @@ class Widget(Report):
         return self
 
 
+class Annotation(_Model):
+    """A marker a plugin draws beside a transaction row.
+
+    The plugin is handed the rows the viewer is looking at and returns a
+    marker for each it has something to say about: a short label, a tone, a
+    tooltip and, when it is proposing one, the category it thinks the row
+    belongs to. Securo draws it with its own component, so a marker can never
+    make the browser run or fetch anything: the same discipline as a report
+    view, applied to one row rather than a page.
+    """
+
+    NOUN: ClassVar[str] = "annotation"
+    #: The plugin method that computes it, given the rows in one call.
+    METHOD: ClassVar[str] = "annotate"
+
+    key: str = Field(pattern=KEY_PATTERN, max_length=40)
+    name: Name
+    description: Text | None = None
+    #: The largest number of rows it is asked about in one call.
+    batch: int = Field(default=200, ge=1, le=1000)
+    #: How many earlier categorised rows Securo should send with each call, for
+    #: an annotator that learns from what the workspace already decided. Zero
+    #: sends none, which is right for one that only looks at the rows it is
+    #: given.
+    history: int = Field(default=0, ge=0, le=5000)
+
+
 class Contributes(_Model):
     category_groups: list[CategoryGroup] = []
     categories: list[Category] = []
@@ -606,12 +633,14 @@ class Contributes(_Model):
     themes: list[Theme] = Field(default=[], max_length=50)
     reports: list[Report] = Field(default=[], max_length=20)
     widgets: list[Widget] = Field(default=[], max_length=20)
+    annotations: list[Annotation] = Field(default=[], max_length=10)
     mcp_servers: list[McpServer] = Field(default=[], max_length=10)
 
     @model_validator(mode="after")
     def _well_formed(self) -> Contributes:
         if not (
             self.mcp_servers
+            or self.annotations
             or
             self.category_groups
             or self.categories
@@ -623,7 +652,7 @@ class Contributes(_Model):
         ):
             raise ValueError("contributes nothing")
         for kind in (
-            "category_groups", "categories", "rules", "integrations", "themes", "reports", "widgets", "mcp_servers",
+            "category_groups", "categories", "rules", "integrations", "themes", "reports", "widgets", "annotations", "mcp_servers",
         ):
             keys = [item.key for item in getattr(self, kind)]
             if len(keys) != len(set(keys)):
@@ -686,6 +715,8 @@ class Manifest(_Model):
     def _code_is_declared(self) -> Manifest:
         if self.contributes.integrations and self.runtime is None:
             raise ValueError("integrations need a runtime")
+        if self.contributes.annotations and self.runtime is None:
+            raise ValueError("annotations need a runtime")
         if self.runtime is None and (self.api_scopes or self.logos):
             raise ValueError("api_scopes and logos are only for plugins with a runtime")
         if self.network and not self.reaches_out:
@@ -699,8 +730,12 @@ class Manifest(_Model):
         code_reports = [r for r in [*self.contributes.reports, *self.contributes.widgets] if r.code]
         if code_reports and self.runtime is None:
             raise ValueError("code reports and widgets need a runtime")
-        if self.runtime is not None and not (self.contributes.integrations or code_reports):
-            raise ValueError("a runtime needs something to run: add an integration, or a code report or widget")
+        if self.runtime is not None and not (
+            self.contributes.integrations or code_reports or self.contributes.annotations
+        ):
+            raise ValueError(
+                "a runtime needs something to run: add an integration, a code report, a widget, or an annotation"
+            )
         granted = {a.scope for a in self.api_scopes}
         for report in code_reports:
             for name in report.inputs:

@@ -906,8 +906,10 @@ async def _synced(session, ids) -> tuple[PluginConnection, uuid.UUID, uuid.UUID]
     assert bank_id is not None
     (asset,) = await _rows(session, Asset, connection_id=bank_id)
     (account,) = await _rows(session, Account, connection_id=bank_id)
-    # While synced, the account shows under its institution's name.
-    assert account.display_name == "Example Broker"
+    # While synced, the account shows under its institution's name. This branch
+    # labels connected accounts "Institution - Account" (upstream uses the bare
+    # institution), so the label carries both halves.
+    assert account.display_name == "Example Broker - Broker Cash (USD)"
     return connection, bank_id, asset.id
 
 

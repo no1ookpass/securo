@@ -322,3 +322,18 @@ class PluginApplyRequest(BaseModel):
 
 PluginPlanRead.model_rebuild()
 PluginConnectionRead.model_rebuild()
+
+
+class PluginAnnotationRead(BaseModel):
+    """A marker a plugin draws on one row of the transactions list.
+
+    Data only: a label, a tone Securo knows how to draw, a tooltip, and the
+    category the plugin is suggesting when it has one. Nothing here is markup.
+    """
+
+    transaction_id: uuid.UUID
+    label: str
+    tone: Literal["neutral", "info", "attention", "positive"] = "neutral"
+    tooltip: str | None = None
+    category_id: uuid.UUID | None = None
+    category_name: str | None = None

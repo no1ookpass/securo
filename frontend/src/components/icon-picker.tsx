@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check } from 'lucide-react'
 import {
+  ALL_ICONS,
   CATEGORY_EMOJIS,
-  CATEGORY_ICONS,
   extractFirstEmoji,
   getCategoryEmojiLabel,
   getCategoryIconLabel,
@@ -22,7 +22,7 @@ type Mode = 'icons' | 'emojis'
 // The catalogue's own Portuguese label, searched alongside the active language
 // so an emoji is reachable in either language whatever the UI shows.
 const ICON_PT_LABELS: Record<string, string> = Object.fromEntries(
-  CATEGORY_ICONS.map((entry) => [entry.name, entry.pt])
+  ALL_ICONS.map((entry) => [entry.name, entry.pt])
 )
 
 const GRID_CLASS = 'grid grid-cols-8 gap-1.5 max-h-48 overflow-y-auto p-1'
@@ -75,8 +75,8 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
   )
 
   const filteredIcons = useMemo(() => {
-    if (!query) return CATEGORY_ICONS
-    return CATEGORY_ICONS.filter(
+    if (!query) return ALL_ICONS
+    return ALL_ICONS.filter(
       (entry) =>
         normalize(entry.name).includes(query) ||
         normalize(getCategoryIconLabel(t, entry.name)).includes(query)

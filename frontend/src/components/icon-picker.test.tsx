@@ -47,7 +47,7 @@ describe('IconPicker', () => {
     expect(screen.getByTitle('Saúde / Bem-estar')).toBeInTheDocument()
   })
 
-  it('hides icons that do not match a current-language search', async () => {
+  it('hides translated icons that do not match a current-language search', async () => {
     await i18n.changeLanguage('en')
     const { user } = renderWithProviders(
       <IconPicker value="" color="" onChange={() => {}} />
@@ -56,8 +56,13 @@ describe('IconPicker', () => {
       screen.getByPlaceholderText(i18n.t('common.searchIconOrEmoji')),
       'saúde'
     )
+    // A translated icon is searched by its English label, so 'heart' drops out
+    // even though its Portuguese label contains the term.
     expect(screen.queryByTitle('Health / Wellbeing')).not.toBeInTheDocument()
-    expect(screen.getByText(i18n.t('common.noIconsFound'))).toBeInTheDocument()
+    // Fork note: icons that have no translation in the active locale fall back
+    // to their Portuguese label by design (see CATEGORY_ICONS), so the grid is
+    // not necessarily empty - 'activity' still matches on its fallback.
+    expect(screen.getByTitle('Atividade / Saúde')).toBeInTheDocument()
   })
 
   it('offers emoji on their own tab, one per catalogue icon', async () => {

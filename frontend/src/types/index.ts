@@ -525,6 +525,10 @@ export interface Transaction {
    * transfer is linked to (issue #810); other endpoints leave it null.
    */
   transfer_counterpart?: { account_id: string; account_name: string } | null
+  /** The merchant's own logo, when the provider sent one worth drawing.
+   *  Null for most rows, and for the provider's generic placeholder - the
+   *  list then falls back to the category icon. */
+  merchant_logo?: string | null
   amount_primary: number | null
   fx_rate_used: number | null
   fx_fallback: boolean
@@ -2108,10 +2112,11 @@ export interface Goal {
   target_amount_primary: number | null
   current_amount_primary: number | null
   target_date: string | null
-  tracking_type: 'manual' | 'account' | 'asset' | 'asset_group' | 'net_worth'
+  tracking_type: 'manual' | 'account' | 'asset' | 'asset_group' | 'collection' | 'net_worth'
   account_id: string | null
   asset_id: string | null
   asset_group_id: string | null
+  collection_id: string | null
   status: 'active' | 'completed' | 'paused' | 'archived'
   icon: string | null
   color: string | null
@@ -2125,6 +2130,7 @@ export interface Goal {
   account_name: string | null
   asset_name: string | null
   asset_group_name: string | null
+  collection_name: string | null
 }
 
 export interface GoalSummary {
@@ -3175,4 +3181,14 @@ export interface AppNotificationList {
   items: AppNotification[]
   total: number
   unread_count: number
+}
+
+/** A marker a plugin draws on a transaction row. Data only: Securo draws it. */
+export interface PluginAnnotation {
+  transaction_id: string
+  label: string
+  tone: 'neutral' | 'info' | 'attention' | 'positive'
+  tooltip?: string | null
+  category_id?: string | null
+  category_name?: string | null
 }

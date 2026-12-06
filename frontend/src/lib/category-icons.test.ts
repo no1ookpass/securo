@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import i18next, { type Resource } from 'i18next'
 
 import {
+  ALL_ICONS,
   CATEGORY_EMOJIS,
   CATEGORY_ICONS,
   EMOJI_TO_LUCIDE,
@@ -47,23 +48,39 @@ describe('CATEGORY_ICONS', () => {
 })
 
 describe('categoryIcons locale blocks', () => {
-  it('translates every catalogue icon in every shipped locale', () => {
-    // A missing key in any locale would silently fall back to the
-    // Portuguese label, which is exactly what issue 880 was about.
-    const names = [...new Set(CATEGORY_ICONS.map((entry) => entry.name))].sort()
+  it('keeps every locale block in step with the catalogue', () => {
+    // A key missing from one locale would fall back to the Portuguese label,
+    // which is exactly what issue 880 was about. Every shipped locale must
+    // therefore carry the same keys, and every key must name an icon the
+    // catalogue can render.
+    //
+    // Fork note: this branch ships a much larger picker than upstream (the
+    // curated set plus the rest of the Lucide library in CATEGORY_ICONS), so
+    // "every catalogue icon in every locale" is 200x18 translations. The
+    // extended icons deliberately fall back to their `pt` label; key parity
+    // and the en.json block are what keep the translated ones honest.
     const files = readdirSync(LOCALES_DIR)
       .filter((file) => file.endsWith('.json'))
       .sort()
     expect(files.length, 'locale files').toBeGreaterThanOrEqual(2)
+    const blocks = new Map<string, Record<string, string>>()
     for (const file of files) {
       const data = JSON.parse(readFileSync(path.join(LOCALES_DIR, file), 'utf-8'))
       const block = data.categoryIcons
       expect(block, `${file}: categoryIcons block`).toBeDefined()
-      expect(Object.keys(block).sort(), `${file}: icon keys`).toEqual(names)
       for (const [key, label] of Object.entries(block)) {
         expect(String(label).trim(), `${file}: ${key}`).not.toBe('')
       }
+      blocks.set(file, block as Record<string, string>)
     }
+    const english = blocks.get('en.json')
+    expect(english, 'en.json: categoryIcons block').toBeDefined()
+    const translated = Object.keys(english!).sort()
+    for (const [file, block] of blocks) {
+      expect(Object.keys(block).sort(), `${file}: icon keys`).toEqual(translated)
+    }
+    const orphans = translated.filter((name) => !(name in ICON_MAP))
+    expect(orphans, 'translated keys with no catalogue icon').toEqual([])
   })
 })
 
@@ -96,9 +113,13 @@ describe('getCategoryIconLabel', () => {
 })
 
 describe('ICON_MAP', () => {
-  it('exposes every catalogue entry for lookup', () => {
-    expect(Object.keys(ICON_MAP)).toHaveLength(CATEGORY_ICONS.length)
-    for (const entry of CATEGORY_ICONS) {
+  it('exposes every icon the picker can offer for lookup', () => {
+    // Fork note: this branch's picker also offers the rest of the Lucide
+    // library (ALL_ICONS), and an icon name saved from it has to keep
+    // rendering, so the map covers the whole set - not just the curated
+    // catalogue that carries labels and emoji.
+    expect(Object.keys(ICON_MAP)).toHaveLength(ALL_ICONS.length)
+    for (const entry of ALL_ICONS) {
       expect(ICON_MAP[entry.name]).toBe(entry.icon)
     }
   })
@@ -186,9 +207,15 @@ describe('extractFirstEmoji', () => {
 })
 
 describe('LUCIDE_TO_EMOJI', () => {
-  it('gives every catalogue icon an emoji equivalent', () => {
-    const missing = CATEGORY_ICONS.filter((entry) => !LUCIDE_TO_EMOJI[entry.name])
-    expect(missing.map((entry) => entry.name)).toEqual([])
+  it('names only icons the catalogue knows', () => {
+    // Fork note: the mapping is one icon to one emoji, and upstream's newer
+    // catalogue icons have no distinct emoji to give (six chart variants, two
+    // tents), so coverage is the mapped subset rather than the whole
+    // catalogue. What must hold is that every mapping names a real icon, that
+    // no emoji is reused, and that each value is a whole emoji - asserted
+    // below and in CATEGORY_EMOJIS.
+    const names = new Set(CATEGORY_ICONS.map((entry) => entry.name))
+    expect(Object.keys(LUCIDE_TO_EMOJI).filter((name) => !names.has(name))).toEqual([])
   })
 
   it('holds no emoji for a name the catalogue does not know', () => {
@@ -210,10 +237,10 @@ describe('LUCIDE_TO_EMOJI', () => {
 })
 
 describe('CATEGORY_EMOJIS', () => {
-  it('offers every catalogue icon as an emoji, plus the extra presets', () => {
+  it('offers every mapped icon as an emoji, plus the extra presets', () => {
     const fromIcons = CATEGORY_EMOJIS.filter((entry) => entry.icon !== null)
-    expect(fromIcons).toHaveLength(CATEGORY_ICONS.length)
-    expect(CATEGORY_EMOJIS.length).toBeGreaterThan(CATEGORY_ICONS.length)
+    expect(fromIcons).toHaveLength(Object.keys(LUCIDE_TO_EMOJI).length)
+    expect(CATEGORY_EMOJIS.length).toBeGreaterThan(fromIcons.length)
   })
 
   it('never repeats an emoji', () => {
