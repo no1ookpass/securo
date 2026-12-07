@@ -40,12 +40,9 @@ on:
   workflow_run:
     workflows: [fast lane]
     types: [requested, completed]
-  # Covers a run created between events, or one GitHub did not deliver. A run
-  # left awaiting approval expires after thirty days and is marked failed.
-  # This is a backstop only: on this repository a scheduled run arrives hours
-  # after its cron, so it cannot be the path that unblocks a waiting run.
-  schedule:
-    - cron: '*/15 * * * *'
+  # No schedule here on this fork: a time-based sweep of a repository with no
+  # outside pull requests is pure noise. The two events above are the paths
+  # that matter, and workflow_dispatch is there for anything they miss.
   workflow_dispatch:
 
 permissions:

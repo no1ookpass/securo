@@ -1,8 +1,7 @@
 name: Downloads Badge
 
 on:
-  schedule:
-    - cron: "17 5 * * *"
+  # No schedule on this fork: the badge counts upstream's container downloads.
   workflow_dispatch:
 
 jobs:

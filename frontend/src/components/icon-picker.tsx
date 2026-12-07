@@ -25,6 +25,12 @@ const ICON_PT_LABELS: Record<string, string> = Object.fromEntries(
   ALL_ICONS.map((entry) => [entry.name, entry.pt])
 )
 
+// The picker offers the whole Lucide library, which is over a thousand glyphs.
+// Mounting all of them made opening a category dialog several seconds of work
+// on a slow machine (and timed out the tests on CI), so the grid draws a bounded
+// page of tiles and the count says how many more a narrower search would show.
+const ICON_PAGE = 120
+
 const GRID_CLASS = 'grid grid-cols-8 gap-1.5 max-h-48 overflow-y-auto p-1'
 
 function tileClass(selected: boolean): string {
@@ -74,7 +80,7 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
     [t]
   )
 
-  const filteredIcons = useMemo(() => {
+  const iconMatches = useMemo(() => {
     if (!query) return ALL_ICONS
     return ALL_ICONS.filter(
       (entry) =>
@@ -82,6 +88,7 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
         normalize(getCategoryIconLabel(t, entry.name)).includes(query)
     )
   }, [query, t])
+  const filteredIcons = useMemo(() => iconMatches.slice(0, ICON_PAGE), [iconMatches])
 
   const filteredEmojis = useMemo(
     () => (query ? emojis.filter((entry) => entry.haystack.includes(query)) : emojis),
@@ -142,11 +149,18 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
           {filteredIcons.map((entry) => {
             const isSelected = value === entry.name
             const Icon = entry.icon
+            const label = getCategoryIconLabel(t, entry.name)
             return (
               <button
                 key={entry.name}
                 type="button"
-                title={getCategoryIconLabel(t, entry.name)}
+                title={label}
+                // A tile is a choice in a picker, not an action. The catalogue
+                // holds every lucide icon, so a tile can be called "Save",
+                // "Check" or "X" — names that belong to the dialog's own
+                // buttons. Naming the tile for its tab keeps "Save" meaning the
+                // one thing that saves.
+                aria-label={`${t('common.iconPickerIcons')}: ${label}`}
                 className={tileClass(isSelected)}
                 style={isSelected ? { backgroundColor: color || '#6B7280' } : undefined}
                 onClick={() => onChange(entry.name)}
@@ -162,6 +176,12 @@ export function IconPicker({ value, color, onChange }: IconPickerProps) {
           {filteredIcons.length === 0 && !typedEmoji && (
             <p className="col-span-8 text-xs text-muted-foreground text-center py-4">
               {t('common.noIconsFound')}
+            </p>
+          )}
+          {iconMatches.length > filteredIcons.length && (
+            // Numbers only, so it needs no translation: "120 / 873".
+            <p className="col-span-8 text-xs text-muted-foreground text-center pt-1">
+              {filteredIcons.length} / {iconMatches.length}
             </p>
           )}
         </div>

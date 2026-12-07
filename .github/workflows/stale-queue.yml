@@ -29,8 +29,7 @@ name: stale queue
 # drafts, and anything with a review request still pending on us.
 
 on:
-  schedule:
-    - cron: '0 9 * * *'   # 06:00 in Sao Paulo
+  # No schedule on this fork: a daily stale sweep has nothing to bite on.
   workflow_dispatch:
 
 permissions:
